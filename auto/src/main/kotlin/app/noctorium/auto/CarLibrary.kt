@@ -8,6 +8,7 @@ import app.noctorium.domain.Playlist
 import app.noctorium.domain.ProviderType
 import app.noctorium.domain.Track
 import app.noctorium.domain.artworkAt
+import app.noctorium.together.roomCodeIn
 import kotlinx.coroutines.async
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -44,6 +45,10 @@ class CarLibrary(
     @Volatile
     private var lastArtists: List<Playlist> = emptyList()
 
+    /** The room the last search named, "room K7M2QX", to be joined. */
+    @Volatile
+    private var lastRoom: String? = null
+
     /** Artists' songs as last read, by the artist's id, so a song picked plays what was shown. */
     private val artistTracks = java.util.concurrent.ConcurrentHashMap<String, List<Track>>()
 
@@ -60,7 +65,9 @@ class CarLibrary(
     fun recentRoot(): MediaItem = folder(RESUME, "Noctorium", null)
 
     /** What the last search found, as the car lists it: the artists, then the songs. */
-    fun searchResults(): List<MediaItem> = artistFolders() + songs(SEARCH, lastSearch)
+    fun searchResults(): List<MediaItem> = listOfNotNull(lastRoom?.let(::joining)) + artistFolders() + songs(SEARCH, lastSearch)
+
+    private fun joining(code: String) = doing(id(ROOM, JOIN, code), "Join room $code", "Listen Together")
 
     private fun artistFolders(): List<MediaItem> = lastArtists.take(MAX_ARTISTS).mapIndexed { i, page ->
         folder(id(ARTIST, i), page.title, "Artist · ${page.provider.displayName}", cover = page.artworkUrl, group = "Artists")
@@ -83,6 +90,7 @@ class CarLibrary(
                 else -> tracksOf(parentId)?.let { songs(parentId, it) }
             }
             LIBRARY -> buildList {
+                music.room()?.let { room -> add(folder(ROOM, "Listen Together", room.says)) }
                 val recent = music.recent()
                 if (recent.isNotEmpty()) add(folder(RECENT, "Recently played", count(recent.size), cover = recent.first().artworkUrl))
                 music.localPlaylists().forEach { playlist ->
@@ -107,6 +115,13 @@ class CarLibrary(
                 lastStations = runCatching { music.stations() }.getOrDefault(lastStations)
                 lastStations.mapIndexed { i, station -> song(id(RADIO, i), station) }
             }
+            ROOM -> when (val room = music.room()) {
+                null -> emptyList()
+                else -> listOf(
+                    if (room.code == null) doing(id(ROOM, START), "Start a room", "Or search for “room” and a friend's code to join theirs")
+                    else doing(id(ROOM, LEAVE), "Leave room ${room.code}", room.says),
+                )
+            }
             RECENT, LOCAL, SERVICE, SEARCH, ARTIST, MORE_BY -> tracksOf(parentId)?.let { songs(parentId, it) }
             RESUME -> listOfNotNull(resumption())
             else -> null
@@ -120,7 +135,9 @@ class CarLibrary(
         // Library, the rows under Home.
         val listedIn = when {
             id == ROOT -> return root()
-            id == RECENT -> LIBRARY
+            id == RECENT || id == ROOM -> LIBRARY
+            path.first() == ROOM && path.getOrNull(1) == JOIN -> return path.getOrNull(2)?.let(::joining)
+            path.first() == ROOM -> ROOM
             path.size == 1 -> ROOT
             path.size == 2 && path.first() in setOf(LOCAL, SERVICE) -> LIBRARY
             path.size == 2 && path.first() == HOME -> HOME
@@ -137,6 +154,7 @@ class CarLibrary(
 
     /** Searches, and keeps what was found for the car to pick from. */
     suspend fun search(query: String): List<MediaItem> = kotlinx.coroutines.coroutineScope {
+        lastRoom = if (music.room()?.code != null) null else roomAsked(query).takeIf { music.room() != null }
         val artists = async { runCatching { music.searchArtists(query) }.getOrDefault(emptyList()) }
         lastSearch = runCatching { music.search(query) }.getOrDefault(emptyList())
         lastArtists = artists.await()
@@ -150,6 +168,16 @@ class CarLibrary(
      */
     suspend fun play(mediaId: String): Boolean {
         val path = parse(mediaId)
+        if (path.first() == ROOM) {
+            when (path.getOrNull(1)) {
+                START -> music.startRoom()
+                LEAVE -> music.leaveRoom()
+                JOIN -> music.joinRoom(path.getOrNull(2) ?: return false)
+                else -> return false
+            }
+            picked(mediaId)
+            return true
+        }
         val index = path.lastOrNull()?.toIntOrNull() ?: return false
         val parent = parentOf(mediaId) ?: return false
         val section = path.first()
@@ -286,6 +314,11 @@ class CarLibrary(
         return MediaItem.Builder().setMediaId(id).setMediaMetadata(metadata).build()
     }
 
+    /** Something to do rather than to play: a car can only press what it thinks plays. */
+    private fun doing(id: String, title: String, subtitle: String): MediaItem = MediaItem.Builder().setMediaId(id).setMediaMetadata(
+        MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).setArtist(subtitle).setIsBrowsable(false).setIsPlayable(true).build(),
+    ).build()
+
     private fun folder(
         id: String,
         title: String,
@@ -326,6 +359,14 @@ class CarLibrary(
         const val RESUME = "resume"
         const val ARTIST = "artist"
         const val MORE_BY = "more-by"
+        const val ROOM = "room"
+        private const val START = "start"
+        private const val LEAVE = "leave"
+        private const val JOIN = "join"
+
+        /** The code in "room K7M2QX", spelled out or not; null for any other search, which is for music. */
+        fun roomAsked(query: String): String? =
+            Regex("(?:(?:join|noctorium) )*room (.+)", RegexOption.IGNORE_CASE).matchEntire(query.trim())?.let { roomCodeIn(it.groupValues[1]) }
 
         /** How many artists a search lists above its songs. */
         const val MAX_ARTISTS = 6

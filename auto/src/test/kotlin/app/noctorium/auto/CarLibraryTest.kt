@@ -34,6 +34,32 @@ class CarLibraryTest {
     }
 
     @Test
+    fun `a room is started, joined by its code and left from the car`() = runTest {
+        // Signed out of the account there are no rooms, and "room …" is a search for music like any other.
+        assertTrue(library.children(CarLibrary.LIBRARY)!!.none { it.mediaId == CarLibrary.ROOM })
+        assertTrue(library.search("room K7M2QX").none { "Join" in it.mediaMetadata.title.toString() })
+
+        notes.shownRoom = CarRoom(null, "Hear the same song at the same moment as your friends.")
+        assertEquals("Listen Together", library.children(CarLibrary.LIBRARY)!!.first().mediaMetadata.title.toString())
+        assertNotNull(library.item(CarLibrary.ROOM))
+        val start = library.children(CarLibrary.ROOM)!!.single()
+        assertEquals("Start a room", library.item(start.mediaId)!!.mediaMetadata.title.toString())
+        assertTrue(library.play(start.mediaId))
+
+        assertTrue(library.search("queens").none { it.mediaMetadata.title.toString().startsWith("Join") })
+        assertEquals("Join room K7M2QX", library.playAsked("join room k7m 2qx")!!.mediaMetadata.title.toString())
+
+        notes.shownRoom = CarRoom("K7M2QX", "You and 1 other.")
+        val leave = library.children(CarLibrary.ROOM)!!.single()
+        assertEquals("Leave room K7M2QX", leave.mediaMetadata.title.toString())
+        assertTrue(library.play(leave.mediaId))
+        assertEquals(listOf("start a room", "join K7M2QX", "leave the room"), notes.played)
+        // The car's play just after starts nothing of its own.
+        library.resume()
+        assertEquals(3, notes.played.size)
+    }
+
+    @Test
     fun `home's rows open to their songs, and a song plays with home's rules`() = runTest {
         val rows = library.children(CarLibrary.HOME)!!
         assertEquals(listOf("Fresh", "Chill"), rows.map { it.mediaMetadata.title.toString() })

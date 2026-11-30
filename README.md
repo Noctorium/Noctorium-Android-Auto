@@ -10,6 +10,8 @@ phone app, and what picking something in it does.
 
 - **Home** — the rows Noctorium's own Home has: what you pinned, *Jump back in*, and the services' rows. Each opens to
   its songs; a song plays as it would on the phone's Home, with what Settings say plays after it.
+- **Listen Together**, in Library when you are signed in to your Noctorium account: start a room, or leave the one you
+  are in. To join a friend's, search or say "room" and its code.
 - **Library** — *Recently played*, your playlists on the phone, and your playlists on the services you are signed in
   to, read when you open them.
 - **Queue** — the queue, the song playing marked *Playing now*, and what autoplay has lined up after it. Picking one

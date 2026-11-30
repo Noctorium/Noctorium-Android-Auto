@@ -55,4 +55,9 @@ class NotedMusic : CarMusic {
     override fun playStation(station: Track) { played += "station ${station.id}" }
     override fun jumpToQueueItem(index: Int) { played += "jump $index" }
     override fun playSuggestion(index: Int) { played += "suggestion $index" }
+    var shownRoom: CarRoom? = null
+    override fun room() = shownRoom
+    override fun startRoom() { played += "start a room" }
+    override fun joinRoom(code: String) { played += "join $code" }
+    override fun leaveRoom() { played += "leave the room" }
 }

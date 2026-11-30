@@ -10,6 +10,9 @@ import app.noctorium.domain.likedFirst
 /** A row of Home, as the car lists it. */
 data class CarShelf(val title: String, val subtitle: String?, val tracks: List<Track>)
 
+/** Listen Together, as the car shows it: the room's [code], or null outside one, and the line under it. */
+data class CarRoom(val code: String?, val says: String)
+
 /**
  * Noctorium, as the car sees it: what its menu is made of, and what picking something there does.
  *
@@ -51,6 +54,12 @@ interface CarMusic {
     fun playStation(station: Track)
     fun jumpToQueueItem(index: Int)
     fun playSuggestion(index: Int)
+
+    /** Listen Together; null signed out of the Noctorium account, which rooms need. */
+    fun room(): CarRoom? = null
+    fun startRoom() = Unit
+    fun joinRoom(code: String) = Unit
+    fun leaveRoom() = Unit
 }
 
 /** The car's view of the app's own state. */
@@ -104,4 +113,14 @@ class AppStateCarMusic(private val state: AppState) : CarMusic {
     override fun jumpToQueueItem(index: Int) = state.jumpToQueueItem(index)
 
     override fun playSuggestion(index: Int) = state.playSuggestion(index)
+
+    override fun room(): CarRoom? = state.together.value.let { together ->
+        if (state.account.value.user == null && !together.inRoom) null else CarRoom(together.code, together.message ?: together.says)
+    }
+
+    override fun startRoom() = state.startRoom()
+
+    override fun joinRoom(code: String) = state.joinRoom(code)
+
+    override fun leaveRoom() = state.leaveRoom()
 }
