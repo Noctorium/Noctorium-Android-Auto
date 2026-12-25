@@ -1,5 +1,6 @@
 package app.noctorium.auto
 
+import app.noctorium.language.t
 import app.noctorium.core.AppState
 import app.noctorium.domain.Playlist
 import app.noctorium.domain.Track
@@ -66,8 +67,8 @@ interface CarMusic {
 class AppStateCarMusic(private val state: AppState) : CarMusic {
     override fun homeShelves(): List<CarShelf> {
         val ui = state.ui.value
-        val pinned = if (ui.pinnedTracks.isEmpty()) emptyList() else listOf(CarShelf("Pinned", null, ui.pinnedTracks))
-        val recent = if (ui.recentTracks.isEmpty()) emptyList() else listOf(CarShelf("Jump back in", "What you played last", ui.recentTracks))
+        val pinned = if (ui.pinnedTracks.isEmpty()) emptyList() else listOf(CarShelf(t("Pinned"), null, ui.pinnedTracks))
+        val recent = if (ui.recentTracks.isEmpty()) emptyList() else listOf(CarShelf(t("Jump back in"), t("What you played last"), ui.recentTracks))
         // Rows of playlists and albums open somewhere on the phone; the car lists rows of songs.
         val suggested = ui.homeSections.filter { it.tracks.isNotEmpty() }.map { CarShelf(it.title, it.subtitle, it.tracks) }
         return pinned + recent + suggested

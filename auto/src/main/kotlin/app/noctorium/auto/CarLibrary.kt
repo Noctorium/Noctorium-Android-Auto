@@ -1,5 +1,6 @@
 package app.noctorium.auto
 
+import app.noctorium.language.t
 import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.MediaItem
@@ -67,10 +68,10 @@ class CarLibrary(
     /** What the last search found, as the car lists it: the artists, then the songs. */
     fun searchResults(): List<MediaItem> = listOfNotNull(lastRoom?.let(::joining)) + artistFolders() + songs(SEARCH, lastSearch)
 
-    private fun joining(code: String) = doing(id(ROOM, JOIN, code), "Join room $code", "Listen Together")
+    private fun joining(code: String) = doing(id(ROOM, JOIN, code), t("Join room {0}", code), t("Listen Together"))
 
     private fun artistFolders(): List<MediaItem> = lastArtists.take(MAX_ARTISTS).mapIndexed { i, page ->
-        folder(id(ARTIST, i), page.title, "Artist · ${page.provider.displayName}", cover = page.artworkUrl, group = "Artists")
+        folder(id(ARTIST, i), page.title, t("Artist · {0}", page.provider.displayName), cover = page.artworkUrl, group = t("Artists"))
     }
 
     /** What is under [parentId], or null for an id the menu has no such place for. */
@@ -78,10 +79,10 @@ class CarLibrary(
         val path = parse(parentId)
         return when (path.firstOrNull()) {
             ROOT -> listOf(
-                folder(HOME, "Home", null, browsableStyle = GRID),
-                folder(LIBRARY, "Library", null),
-                folder(QUEUE, "Queue", null),
-                folder(RADIO, "Radio", null, playableStyle = GRID),
+                folder(HOME, t("Home"), null, browsableStyle = GRID),
+                folder(LIBRARY, t("Library"), null),
+                folder(QUEUE, t("Queue"), null),
+                folder(RADIO, t("Radio"), null, playableStyle = GRID),
             )
             HOME -> when (path.size) {
                 1 -> music.homeShelves().mapIndexed { i, shelf ->
@@ -90,9 +91,9 @@ class CarLibrary(
                 else -> tracksOf(parentId)?.let { songs(parentId, it) }
             }
             LIBRARY -> buildList {
-                music.room()?.let { room -> add(folder(ROOM, "Listen Together", room.says)) }
+                music.room()?.let { room -> add(folder(ROOM, t("Listen Together"), room.says)) }
                 val recent = music.recent()
-                if (recent.isNotEmpty()) add(folder(RECENT, "Recently played", count(recent.size), cover = recent.first().artworkUrl))
+                if (recent.isNotEmpty()) add(folder(RECENT, t("Recently played"), count(recent.size), cover = recent.first().artworkUrl))
                 music.localPlaylists().forEach { playlist ->
                     add(folder(id(LOCAL, playlist.id), playlist.title, count(playlist.tracks.size), cover = playlist.tracks.firstOrNull()?.artworkUrl))
                 }
@@ -105,11 +106,11 @@ class CarLibrary(
                 // The car's way to the artist of the song playing: their page, as a folder at the head of the queue.
                 val playing = queue.tracks.getOrNull(queue.currentIndex)
                 val moreBy = playing?.let(music::artistPage)?.let { page ->
-                    folder(MORE_BY, "More by ${page.title}", page.provider.displayName, cover = playing.artworkUrl, group = "Queue")
+                    folder(MORE_BY, t("More by {0}", page.title), page.provider.displayName, cover = playing.artworkUrl, group = t("Queue"))
                 }
                 listOfNotNull(moreBy) +
-                    queue.tracks.mapIndexed { i, track -> song(id(QUEUE, i), track, group = "Queue", current = i == queue.currentIndex) } +
-                    queue.suggestions.mapIndexed { i, track -> song(id(NEXT, i), track, group = queue.suggestionsFrom?.let { "Autoplay · $it" } ?: "Autoplay") }
+                    queue.tracks.mapIndexed { i, track -> song(id(QUEUE, i), track, group = t("Queue"), current = i == queue.currentIndex) } +
+                    queue.suggestions.mapIndexed { i, track -> song(id(NEXT, i), track, group = queue.suggestionsFrom?.let { t("Autoplay · {0}", it) } ?: t("Autoplay")) }
             }
             RADIO -> {
                 lastStations = runCatching { music.stations() }.getOrDefault(lastStations)
@@ -118,8 +119,8 @@ class CarLibrary(
             ROOM -> when (val room = music.room()) {
                 null -> emptyList()
                 else -> listOf(
-                    if (room.code == null) doing(id(ROOM, START), "Start a room", "Or search for “room” and a friend's code to join theirs")
-                    else doing(id(ROOM, LEAVE), "Leave room ${room.code}", room.says),
+                    if (room.code == null) doing(id(ROOM, START), t("Start a room"), t("Or search for “room” and a friend's code to join theirs"))
+                    else doing(id(ROOM, LEAVE), t("Leave room {0}", room.code), room.says),
                 )
             }
             RECENT, LOCAL, SERVICE, SEARCH, ARTIST, MORE_BY -> tracksOf(parentId)?.let { songs(parentId, it) }
@@ -303,7 +304,7 @@ class CarLibrary(
             .setTitle(track.title)
             .setArtist(track.artistLine)
             // The queue's own song says so, as the queue on the phone lifts it.
-            .setSubtitle(if (current) "Playing now · ${track.artistLine}" else track.artistLine)
+            .setSubtitle(if (current) t("Playing now · {0}", track.artistLine) else track.artistLine)
             .setAlbumTitle(track.album?.title)
             .setArtworkUri(artwork(track.artworkUrl?.let { artworkAt(it, COVER_PX) }))
             .setIsBrowsable(false)
@@ -386,7 +387,7 @@ class CarLibrary(
         const val LIST = 1
         const val GRID = 2
 
-        private fun count(n: Int) = if (n == 1) "1 song" else "$n songs"
+        private fun count(n: Int) = if (n == 1) t("1 song") else t("{0} songs", n)
 
         /** A service playlist's key in an id: its service and its own id. */
         fun serviceKey(playlist: Playlist): String = "${playlist.provider.name}:${playlist.id}"
